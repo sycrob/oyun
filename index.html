@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Neon Arena</title>
   <style>
-    :html, body { margin: 0; overflow: hidden; background: #11131a; font-family: system-ui, sans-serif; }
+    html, body { margin: 0; overflow: hidden; background: #11131a; font-family: system-ui, sans-serif; }
     canvas { display: block; }
     #hud { position: fixed; inset: 0; pointer-events: none; color: white; text-shadow: 0 2px 4px #000; }
     #crosshair { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; transform: translate(-50%, -50%); }
@@ -16,9 +16,9 @@
     #score { position: absolute; right: 18px; top: 16px; font-size: 18px; }
     #joystick { position: fixed; left: 24px; bottom: 24px; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,.10); border: 2px solid rgba(255,255,255,.24); touch-action: none; }
     #stick { position: absolute; left: 40px; top: 40px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.55); box-shadow: 0 3px 10px rgba(0,0,0,.35); }
-    #fire { position: fixed; right: 28px; bottom: 34px; width: 82px; height: 82px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); background: rgba(255,80,100,.42); color: white; font-weight: 800; touch-action: none; }
-    #start { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(8,10,16,.82); color: white; z-index: 5; }
-    #start button { padding: 16px 28px; border: 0; border-radius: 10px; background: #ff5568; color: white; font-size: 18px; font-weight: 800; }
+    #fire { position: fixed; right: 28px; bottom: 34px; width: 82px; height: 82px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); background: rgba(255,80,100,.42); color: white; font-weight: 800; touch-action: none; z-index: 3; }
+    #start { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(8,10,16,.82); color: white; z-index: 10; }
+    #start button { padding: 16px 28px; border: 0; border-radius: 10px; background: #ff5568; color: white; font-size: 18px; font-weight: 800; cursor: pointer; touch-action: manipulation; }
   </style>
 </head>
 <body>
@@ -30,7 +30,7 @@
   </div>
   <div id="joystick"><div id="stick"></div></div>
   <button id="fire">ATEŞ</button>
-  <div id="start"><button id="startBtn">OYUNA BAŞLA</button></div>
+  <div id="start"><button id="startBtn" type="button">OYUNA BAŞLA</button></div>
 
 <script>
 const canvas = document.getElementById('game');
@@ -39,10 +39,17 @@ const hudHealth = document.querySelector('#health b');
 const hudScore = document.querySelector('#score b');
 
 let w = 0, h = 0;
-function resize() { w = canvas.width = innerWidth * devicePixelRatio; h = canvas.height = innerHeight * devicePixelRatio; ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0); w /= devicePixelRatio; h /= devicePixelRatio; }
-addEventListener('resize', resize); resize();
+function resize() {
+  w = canvas.width = innerWidth * devicePixelRatio;
+  h = canvas.height = innerHeight * devicePixelRatio;
+  ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+  w /= devicePixelRatio;
+  h /= devicePixelRatio;
+}
+addEventListener('resize', resize);
+resize();
 
-const world = { size: 1800, floor: '#27313d', wall: '#111820', grid: '#40525e' };
+const world = { size: 1800 };
 const player = { x: 900, y: 900, angle: 0, health: 100, score: 0, cooldown: 0 };
 const keys = {};
 const bullets = [];
@@ -56,7 +63,7 @@ const stick = document.getElementById('stick');
 let joy = { active:false, dx:0, dy:0, id:null };
 function joyMove(e) {
   if (!joy.active) return;
-  const r = joystick.getBoundingClientRect();
+  const r = joystick.getBoundingRect();
   let dx = e.clientX - (r.left + r.width/2);
   let dy = e.clientY - (r.top + r.height/2);
   const max = 38, len = Math.hypot(dx, dy);
@@ -69,13 +76,13 @@ joystick.addEventListener('pointermove', joyMove);
 function joyEnd() { joy.active=false; joy.dx=0; joy.dy=0; stick.style.transform='translate(0,0)'; }
 joystick.addEventListener('pointerup', joyEnd); joystick.addEventListener('pointercancel', joyEnd);
 
-addEventListener('keydown', e => keys[e.key.toLower] = true);
-addEventListener('keyup', e => keys[e.key.toLower] = false);
+addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 canvas.addEventListener('pointermove', e => {
   if (document.pointerLockElement === canvas) player.angle += e.movementX * 0.003;
 });
-canvas.addEventListener('click', () => canvas.requestPointerLock?.());
-document.getElementById('fire').addEventListener('pointerdown', e => { e.preventDefault(); fire(); });
+canvas.addEventListener('click', () => { canvas.requestPointerLock?.(); });
+document.getElementById('fire').addEventListener('pointerdown', e => { e.preventEventDefault?.(); fire(); });
 addEventListener('mousedown', e => { if (e.target === canvas) fire(); });
 
 function fire() {
@@ -84,8 +91,17 @@ function fire() {
   bullets.push({ x: player.x, y: player.y, angle: player.angle, life: 1.2 });
 }
 
-function clamp(v,a,b) { return Math.max(a, Math.min(b,v)); }
 function lineBox(x,y) { return x>30 && y>30 && x<world.size-30 && y<world.size-30; }
+
+function reset() {
+  player.health=100; player.x=900; player.y=900; player.score=0;
+  hudHealth.textContent=100; hudScore.textContent=0;
+  for (const enemy of enemies) {
+    enemy.alive=true;
+    enemy.x=300+Math.random()*1200;
+    enemy.y=300+Math.random()*1200;
+  }
+}
 
 function update(dt) {
   player.cooldown -= dt;
@@ -105,7 +121,9 @@ function update(dt) {
     b.x += Math.cos(b.angle)*700*dt; b.y += Math.sin(b.angle)*700*dt; b.life -= dt;
     for (const enemy of enemies) {
       if (!enemy.alive) continue;
-      if (Math.hypot(b.x-enemy.x,b.y-enemy.y)<enemy.r) { enemy.alive=false; b.life=0; player.score+=100; hudScore.textContent=player.score; }
+      if (Math.hypot(b.x-enemy.x,b.y-enemy.y)<enemy.r) {
+        enemy.alive=false; b.life=0; player.score+=100; hudScore.textContent=player.score;
+      }
     }
   }
   for (let i=bullets.length-1;i>=0;i--) if (bullets[i].life<=0 || !lineBox(bullets[i].x,bullets[i].y)) bullets.splice(i,1);
@@ -115,15 +133,16 @@ function update(dt) {
     const dx=player.x-enemy.x, dy=player.y-enemy.y, d=Math.hypot(dx,dy);
     if (d>55) { enemy.x += dx/d*55*dt; enemy.y += dy/d*55*dt; }
     enemy.cooldown -= dt;
-    if (d<85 && enemy.cooldown<=0) { enemy.cooldown=1; player.health-=8; hudHealth.textContent=player.health; if(player.health<=0) reset(); }
+    if (d<85 && enemy.cooldown<=0) {
+      enemy.cooldown=1; player.health-=8; hudHealth.textContent=player.health;
+      if (player.health<=0) reset();
+    }
   }
 }
 
-function reset() { player.health=100; player.x=900; player.y=900; player.score=0; hudHealth.textContent=100; hudScore.textContent=0; enemies.for(-- = 0; i++;){} }
-
 function draw() {
-  ctx.fillStyle = world.floor; ctx.fillRect(0,0,w,h);
-  const scale = 0.8, viewW=w/scale, viewH=h/scale;
+  ctx.fillStyle='#27313d'; ctx.fillRect(0,0,w,h);
+  const scale=0.8, viewW=w/scale, viewH=h/scale;
   ctx.save(); ctx.scale(scale,scale);
   ctx.translate(viewW/2-player.x, viewH/2-player.y);
   ctx.fillStyle='#3b4a56'; ctx.fillRect(0,0,world.size,world.size);
@@ -136,18 +155,34 @@ function draw() {
     ctx.strokeStyle='#71889a'; ctx.strokeRect(o.x-55,o.y-55,110,110);
   }
 
-  for(const e of enemies) if(e.alive) { ctx.fillStyle='#ff4f65'; ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#3a1218'; ctx.beginPath(); ctx.arc(e.x-7,e.y-5,4,0,Math.PI*2); ctx.arc(e.x+7,e.y-5,4,0,Math.PI*2); ctx.fill(); }
-  ctx.fillStyle='#ffe66d'; for(const b of bullets){ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill();}
-  ctx.fillStyle='#d9efff'; ctx.beginPath(); ctx.arc(player.x,player.y,18,0,Math.PI*2); ctx.fill();
+  for(const e of enemies) if(e.alive) {
+    ctx.fillStyle='#ff4f65'; ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,Math.PI*2); ctx.fill();
+  }
+  ctx.fillStyle='#ffe66d';
+  for(const b of bullets){ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill();}
   ctx.restore();
 
-  ctx.fillStyle='#12161d'; ctx.fillRect(w/2-34,h-78,68,78); ctx.fillStyle='#4b5866'; ctx.fillRect(w/2-25,h-58,50,58);
+  ctx.fillStyle='#12161d'; ctx.fillRect(w/2-34,h-78,68,78);
+  ctx.fillStyle='#4b5866'; ctx.fillRect(w/2-25,h-58,50,58);
 }
 
-let last=performance.now();
-function loop(now){ const dt=Math.min(.033,(now-last)/1000); last=now; update(dt); draw(); requestAnimationFrame(loop); }
+let started=false;
+function loop(now){
+  const dt=loop.last ? Math.min(.033,(now-loop.last)/1000) : 0;
+  loop.last=now;
+  if(started) update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
 
-document.getElementByElementById('startBtn').addEventListener('click',()=>{document.getElementById('start').style.display='none';});
+document.getElementById('startBtn').addEventListener('pointerup', () => {
+  started=true;
+  document.getElementById('start').style.display='none';
+});
+document.getElementById('startBtn').addEventListener('click', () => {
+  started=true;
+  document.getElementById('start').style.display='none';
+});
 requestAnimationFrame(loop);
 </script>
 </body>
